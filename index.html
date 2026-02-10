@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Только Координаты</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Настройка шрифта и центрирование содержимого */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'geo-label': '#3b82f6', /* Blue 500 */
+                        'geo-value': '#1f2937', /* Gray 800 */
+                        'error-red': '#ef4444', /* Red 500 */
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <!-- Контейнер для минимального отображения -->
+    <div class="bg-white p-6 md:p-8 rounded-xl shadow-2xl max-w-sm w-full transition-all duration-300">
+        
+        <!-- Дисплей Координат (Изначально скрыт) -->
+        <div id="result-display" class="text-left hidden space-y-3">
+            
+            <!-- Широта -->
+            <div class="flex flex-col">
+                <span class="text-base font-semibold text-geo-label uppercase tracking-widest">
+                    Широта:
+                </span>
+                <span id="latitude-value" class="text-3xl font-extrabold text-geo-value font-mono leading-tight">
+                    ...
+                </span>
+            </div>
+            
+            <!-- Долгота -->
+            <div class="flex flex-col pt-2">
+                <span class="text-base font-semibold text-geo-label uppercase tracking-widest">
+                    Долгота:
+                </span>
+                <span id="longitude-value" class="text-3xl font-extrabold text-geo-value font-mono leading-tight">
+                    ...
+                </span>
+            </div>
+
+            <!-- Точность (скрытый, но доступен для отладки) -->
+            <p id="accuracy-display" class="text-xs text-gray-400 pt-2 hidden">
+                <span class="font-bold">Точность:</span> <span id="accuracy-value">...</span> м
+            </p>
+        </div>
+
+        <!-- Дисплей Загрузки / Ошибки -->
+        <div id="status-display" class="text-center">
+            <div id="loading-spinner" class="w-8 h-8 border-4 border-t-4 border-t-blue-500 border-gray-200 rounded-full animate-spin-slow mx-auto mb-4"></div>
+            <p id="status-message" class="text-lg font-medium text-gray-600">
+                Загрузка гео...
+            </p>
+        </div>
+
+    </div>
+
+    <script type="text/javascript">
+        // Получение ссылок на элементы DOM
+        const resultDisplay = document.getElementById('result-display');
+        const statusDisplay = document.getElementById('status-display');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const statusMessage = document.getElementById('status-message');
+        const latitudeValue = document.getElementById('latitude-value');
+        const longitudeValue = document.getElementById('longitude-value');
+        const accuracyValue = document.getElementById('accuracy-value');
+
+        // Константы для сообщений об ошибках (минимальные)
+        const MSG_LOADING = 'Загрузка гео...';
+        const MSG_ERROR_DENIED = 'Ошибка: Нет доступа.';
+        const MSG_ERROR_TIMEOUT = 'Ошибка: Время истекло.';
+        const MSG_ERROR_UNSUPPORTED = 'Ошибка: Нет поддержки.';
+        const MSG_GENERIC_ERROR = 'Ошибка гео.';
+        
+        /**
+         * Обновляет UI в зависимости от состояния.
+         */
+        function updateUI(state, message) {
+            statusDisplay.classList.add('hidden');
+            resultDisplay.classList.add('hidden');
+
+            if (state === 'loading') {
+                statusDisplay.classList.remove('hidden');
+                statusMessage.textContent = message || MSG_LOADING;
+                statusMessage.classList.remove('text-error-red');
+                statusMessage.classList.add('text-gray-600');
+                loadingSpinner.classList.remove('hidden');
+            } else if (state === 'success') {
+                resultDisplay.classList.remove('hidden');
+            } else if (state === 'error') {
+                statusDisplay.classList.remove('hidden');
+                loadingSpinner.classList.add('hidden');
+                statusMessage.textContent = message;
+                statusMessage.classList.remove('text-gray-600');
+                statusMessage.classList.add('text-error-red', 'font-bold');
+            }
+        }
+
+        /**
+         * Обрабатывает успешное получение координат.
+         */
+        function success(position) {
+            updateUI('success');
+            
+            const lat = position.coords.latitude.toFixed(6);
+            const lon = position.coords.longitude.toFixed(6);
+            const accuracy = Math.round(position.coords.accuracy);
+
+            latitudeValue.textContent = lat;
+            longitudeValue.textContent = lon;
+            accuracyValue.textContent = accuracy;
+        }
+
+        /**
+         * Обрабатывает ошибку при получении координат.
+         */
+        function error(err) {
+            let errorMessage = MSG_GENERIC_ERROR;
+
+            switch(err.code) {
+                case err.PERMISSION_DENIED:
+                    errorMessage = MSG_ERROR_DENIED;
+                    break;
+                case err.TIMEOUT:
+                    errorMessage = MSG_ERROR_TIMEOUT;
+                    break;
+            }
+
+            updateUI('error', errorMessage);
+            console.error('Geolocation Error:', err);
+        }
+
+        /**
+         * Основная функция для запуска геолокации.
+         */
+        function startGeolocation() {
+            if (!navigator.geolocation) {
+                updateUI('error', MSG_ERROR_UNSUPPORTED);
+                return;
+            }
+
+            updateUI('loading');
+
+            const options = {
+                enableHighAccuracy: true,
+                timeout: 10000, 
+                maximumAge: 0
+            };
+
+            navigator.geolocation.getCurrentPosition(success, error, options);
+        }
+
+        // Запускаем определение местоположения сразу после загрузки скрипта
+        window.onload = startGeolocation;
+
+    </script>
+
+</body>
+</html>
+
